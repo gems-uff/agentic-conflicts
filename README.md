@@ -2,8 +2,8 @@
 
 An empirical study analyzing merge conflict resolution strategies in pull requests authored by AI coding agents.
 
-**Paper:** *How AI Coding Agents Resolve Merge Conflicts: An Empirical Study* — accepted at the 40th Brazilian Symposium on Software Engineering (SBES 2026).
-<!-- TODO: replace with the link to the published article / preprint PDF once available. -->
+**Paper:** *How AI Coding Agents Resolve Merge Conflicts: An Empirical Study* — to appear in the proceedings of the 40th Brazilian Symposium on Software Engineering (SBES 2026).
+A copy of the paper is available in the [sbes2026.pdf](sbes2026.pdf) file.
 
 ## Study Summary
 
