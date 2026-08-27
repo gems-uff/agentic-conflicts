@@ -7,7 +7,7 @@ A copy of the paper is available in the [sbes2026.pdf](sbes2026.pdf) file.
 
 ## Study Summary
 
-This replication package contains the extraction and analysis pipeline for an empirical study of how AI coding agents (Claude Code, Codex, GitHub Copilot, Cursor, Devin) resolve merge conflicts. The study examines 14,960 conflicting internal merge commits across 57,582 repositories, finding that 96.1% of conflicts are resolved by humans despite agent authorship, with a 60× spread in per-agent self-resolution rates.
+This replication package contains the extraction and analysis pipeline for an empirical study of how AI coding agents (Claude Code, Codex, GitHub Copilot, Cursor, Devin) resolve merge conflicts. The study examines 14,960 conflicting internal merge commits across 4,806 repositories, finding that 96.1% of conflicts are resolved by humans despite agent authorship, with a 60× spread in per-agent self-resolution rates.
 
 ## Repository Structure
 
