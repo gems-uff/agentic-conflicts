@@ -30,7 +30,7 @@ This replication package contains the extraction and analysis pipeline for an em
 - **OS:** Linux or macOS for the full mining pipeline (uses POSIX signal-based timeouts); the analysis-only path additionally runs on Windows.
 - **Git:** ≥ 2.38 (for `git merge-tree`)
 - **Disk space:** ~50 GB for bare repository clones (full mining stage); ~5 GB for the analysis-only path (downloaded data).
-- **RAM:** ≥ 32 GB recommended for the analysis stage — the `resolved_chunks` and `classified_chunks` tables expand to > 5 GB each in memory when loaded in full.
+- **RAM:** 8 GB is enough for the analysis-only path, which reads only the columns the analyses use. Loading every table in full with `load_tables(full=True)`, or aggregating the results of a full mining run, may need 32 GB or more.
 - **Dependencies:** see [`requirements.txt`](requirements.txt).
 
 ## Installation & Setup
@@ -66,7 +66,7 @@ python launch_pipeline.py --analyze-only --data-dir ./data
 - Per-agent self-resolution rate: **0.5%** (Codex) → **29.4%** (Devin)
 - Postponed chunks: **0.76%** (agent) vs **9.85%** (human), over classifiable chunks
 
-Results are written to `data/results/`. On machines with less than ~32 GB of RAM, read the parquet tables with column projection (only the columns you need) to avoid loading the large conflict-text columns.
+Results are written to `data/results/`.
 
 ## Running the Pipeline
 
