@@ -392,9 +392,7 @@ def main():
             logging.error("Required parquet files in data directory:")
             logging.error("  - universe.parquet")
             logging.error("  - internal_merges.parquet")
-            logging.error("  - conflict_chunks.parquet")
             logging.error("  - classified_chunks.parquet")
-            logging.error("  - resolver_labels.parquet")
             sys.exit(1)
 
     else:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pandas as pd
+import pyarrow.parquet as pq
 from pathlib import Path
 from typing import Dict, Tuple, Optional, Iterator
 from dataclasses import dataclass
@@ -54,6 +55,26 @@ TOP_N_LANGUAGES = 8
 _MERGE_KEY = ["repo_full_name", "merge_sha"]
 _CHUNK_KEY = ["repo_full_name", "merge_sha", "file_path", "chunk_index"]
 
+# Columns load_tables() reads and the analysis frames carry; add a column here
+# to make it available to the analyses. The conflict and resolution texts
+# (v1, base, v2, resolution) account for ~99% of classified_chunks and no
+# analysis uses them, so they are skipped unless asked for with full=True.
+_ANALYSIS_COLUMNS = {
+    "universe": [
+        "pr_id", "full_name", "agent", "language",
+        "pr_task_type", "state", "merged_at",
+    ],
+    "internal_merges": [
+        "pr_id", "merge_sha", "author", "committer",
+        "repo_full_name", "resolver_type",
+    ],
+    "classified_chunks": [
+        "repo_full_name", "pr_id", "merge_sha", "file_path", "chunk_index",
+        "v1_loc", "v2_loc", "base_loc", "localized_ok",
+        "resolution_loc", "strategy",
+    ],
+}
+
 # Stratification axes
 STRATA = {
     "agent": "agent",
@@ -88,11 +109,18 @@ class AnalysisTables:
             self.resolver_labels = pd.DataFrame()
 
 
-def _read_parquet_optional(path: Path) -> pd.DataFrame:
-    """Return an empty DataFrame if the file doesn't exist."""
+def _read_parquet_optional(path: Path, columns: list[str] | None = None) -> pd.DataFrame:
+    """Return an empty DataFrame if the file doesn't exist.
+
+    When ``columns`` is given, only those columns are read from disk. Names
+    missing from the file are ignored, so older extracts still load.
+    """
     if not path.exists():
         return pd.DataFrame()
-    return pd.read_parquet(path)
+    if columns is not None:
+        available = set(pq.read_schema(path).names)
+        columns = [c for c in columns if c in available]
+    return pd.read_parquet(path, columns=columns)
 
 
 def _dedup_on(df: pd.DataFrame, subset: list[str]) -> pd.DataFrame:
@@ -109,10 +137,7 @@ def _pr_context(universe: pd.DataFrame) -> pd.DataFrame:
     """One row per pr_id carrying cross-cutting strata."""
     if universe.empty:
         return universe
-    cols = [c for c in (
-        "pr_id", "full_name", "agent", "language",
-        "pr_task_type", "state", "merged_at",
-    ) if c in universe.columns]
+    cols = [c for c in _ANALYSIS_COLUMNS["universe"] if c in universe.columns]
     ctx = universe[cols].drop_duplicates(subset=["pr_id"])
     return ctx
 
@@ -121,10 +146,7 @@ def _merge_context(internal_merges: pd.DataFrame) -> pd.DataFrame:
     """One row per physical merge carrying resolver attribution."""
     if internal_merges.empty:
         return internal_merges
-    cols = [c for c in (
-        "pr_id", "merge_sha", "repo_full_name", "author",
-        "committer", "resolver_type",
-    ) if c in internal_merges.columns]
+    cols = [c for c in _ANALYSIS_COLUMNS["internal_merges"] if c in internal_merges.columns]
     return _dedup_on(internal_merges[cols], _MERGE_KEY)
 
 
@@ -150,17 +172,26 @@ def _canonicalize_strategy(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def load_tables(data_dir: str = None, deduplicate: bool = True) -> AnalysisTables:
-    """Load analysis tables from data directory."""
+def load_tables(
+    data_dir: str = None, deduplicate: bool = True, full: bool = False,
+) -> AnalysisTables:
+    """Load analysis tables from data directory.
+
+    By default only the tables and columns used by the analyses are read,
+    which keeps memory use low. Pass ``full=True`` to load every table with
+    every column, including the conflict texts (may need 32 GB of RAM).
+    """
     if data_dir is None:
         data_dir = DATA_DIR
     data_dir = Path(data_dir)
 
-    universe = _read_parquet_optional(data_dir / "universe.parquet")
-    internal_merges = _read_parquet_optional(data_dir / "internal_merges.parquet")
-    classified_chunks = _read_parquet_optional(data_dir / "classified_chunks.parquet")
-    resolved_chunks = _read_parquet_optional(data_dir / "resolved_chunks.parquet")
-    extraction_errors = _read_parquet_optional(data_dir / "extraction_errors.parquet")
+    def read(name: str) -> pd.DataFrame:
+        columns = None if full else _ANALYSIS_COLUMNS[name]
+        return _read_parquet_optional(data_dir / f"{name}.parquet", columns)
+
+    universe = read("universe")
+    internal_merges = read("internal_merges")
+    classified_chunks = read("classified_chunks")
 
     if deduplicate:
         internal_merges = _dedup_on(internal_merges, _MERGE_KEY)
@@ -170,20 +201,23 @@ def load_tables(data_dir: str = None, deduplicate: bool = True) -> AnalysisTable
         universe=universe,
         internal_merges=internal_merges,
         classified_chunks=classified_chunks,
-        resolved_chunks=resolved_chunks,
-        extraction_errors=extraction_errors,
     )
 
-    # Add resolver_labels attribute
-    resolver_labels = _read_parquet_optional(data_dir / "resolver_labels.parquet")
-    tables.resolver_labels = resolver_labels
+    # No analysis reads these tables; load them only on request.
+    if full:
+        for name in ("resolved_chunks", "extraction_errors", "resolver_labels"):
+            setattr(tables, name, _read_parquet_optional(data_dir / f"{name}.parquet"))
 
     return tables
 
 
 def build_chunk_frame(tables: AnalysisTables) -> pd.DataFrame:
     """Chunk-level analysis frame with strategy and context."""
-    from file_category import categorize_filepath
+    try:
+        from .file_category import categorize_filepath
+    except ImportError:
+        # Running as a standalone script from within analysis/.
+        from file_category import categorize_filepath
 
     chunks = tables.classified_chunks
     if chunks.empty:

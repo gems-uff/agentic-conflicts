@@ -30,7 +30,7 @@ This replication package contains the extraction and analysis pipeline for an em
 - **OS:** Linux or macOS for the full mining pipeline (uses POSIX signal-based timeouts); the analysis-only path additionally runs on Windows.
 - **Git:** ≥ 2.38 (for `git merge-tree`)
 - **Disk space:** ~50 GB for bare repository clones (full mining stage); ~5 GB for the analysis-only path (downloaded data).
-- **RAM:** ≥ 32 GB recommended for the analysis stage — the `resolved_chunks` and `classified_chunks` tables expand to > 5 GB each in memory when loaded in full.
+- **RAM:** 8 GB is enough for the analysis-only path, which reads only the columns the analyses use. Loading every table in full with `load_tables(full=True)`, or aggregating the results of a full mining run, may need 32 GB or more.
 - **Dependencies:** see [`requirements.txt`](requirements.txt).
 
 ## Installation & Setup
@@ -64,9 +64,9 @@ python launch_pipeline.py --analyze-only --data-dir ./data
 - **14,960** conflicting internal merges · **121,599** conflict chunks
 - **RQ1** (who resolves): **96.1%** human · **3.1%** agent · **0.8%** agent-assisted
 - Per-agent self-resolution rate: **0.5%** (Codex) → **29.4%** (Devin)
-- Postponed chunks: **0.76%** (agent) vs **9.85%** (human), over classifiable chunks
+- Postponed chunks: **0.6%** (agent) vs **6.6%** (human) of the chunks each group resolved, as listed in `reproduce_statistics.txt`. The same counts give **0.76%** vs **9.85%** over classifiable plus Postponed chunks (69 of 9,048 and 7,190 of 72,988), as reported in the paper
 
-Results are written to `data/results/`. On machines with less than ~32 GB of RAM, read the parquet tables with column projection (only the columns you need) to avoid loading the large conflict-text columns.
+Results are written to `data/results/`.
 
 ## Running the Pipeline
 
@@ -122,11 +122,13 @@ After running the pipeline, outputs will be in `./data/`:
 - `classified_chunks.parquet` — Chunks with assigned resolution strategies
 - `resolver_labels.parquet` — Resolver attribution (agent vs. human)
 
-**CSV & figures (analysis stage):**
-- `results/dataset_overview/` — Scope table, conflict counts
-- `results/rq1/` — RQ1 tables: resolver attribution
-- `results/rq2/` — RQ2 tables: strategy distributions
-- `results_summary.json` — All headline numbers for the paper
+**Tables & figures (analysis stage):**
+- `results/dataset_overview.txt`, `results/dataset_overview_summary.csv` — Dataset counts
+- `results/rq1_resolver_attribution.{csv,txt}` — RQ1: resolver attribution
+- `results/rq2_strategy_distribution.{csv,txt}` — RQ2: strategy distribution
+- `results/reproduce_statistics.{json,txt}` — All headline numbers and statistical tests for the paper
+- `results/rq1_*.{pdf,png}`, `results/rq2_*.{pdf,png}` — Figures
+- Other `results/rq1_*` and `results/rq2_*` tables (per-agent, pairwise, sensitivity) — written only by the full and pilot pipelines
 
 ## Ethical and Legal Considerations
 
