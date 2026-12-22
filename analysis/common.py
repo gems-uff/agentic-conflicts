@@ -55,22 +55,23 @@ TOP_N_LANGUAGES = 8
 _MERGE_KEY = ["repo_full_name", "merge_sha"]
 _CHUNK_KEY = ["repo_full_name", "merge_sha", "file_path", "chunk_index"]
 
-# Columns the analyses read. The conflict and resolution texts (v1, base, v2,
-# resolution) account for ~99% of classified_chunks and no analysis uses them,
-# so load_tables() skips them unless asked for the full tables.
+# Columns load_tables() reads and the analysis frames carry; add a column here
+# to make it available to the analyses. The conflict and resolution texts
+# (v1, base, v2, resolution) account for ~99% of classified_chunks and no
+# analysis uses them, so they are skipped unless asked for with full=True.
 _ANALYSIS_COLUMNS = {
     "universe": [
         "pr_id", "full_name", "agent", "language",
         "pr_task_type", "state", "merged_at",
     ],
     "internal_merges": [
-        "pr_id", "merge_sha", "repo_full_name", "author",
-        "committer", "resolver_type",
+        "pr_id", "merge_sha", "author", "committer",
+        "repo_full_name", "resolver_type",
     ],
     "classified_chunks": [
         "repo_full_name", "pr_id", "merge_sha", "file_path", "chunk_index",
-        "v1_loc", "v2_loc", "base_loc", "resolution_loc",
-        "localized_ok", "strategy",
+        "v1_loc", "v2_loc", "base_loc", "localized_ok",
+        "resolution_loc", "strategy",
     ],
 }
 
@@ -136,10 +137,7 @@ def _pr_context(universe: pd.DataFrame) -> pd.DataFrame:
     """One row per pr_id carrying cross-cutting strata."""
     if universe.empty:
         return universe
-    cols = [c for c in (
-        "pr_id", "full_name", "agent", "language",
-        "pr_task_type", "state", "merged_at",
-    ) if c in universe.columns]
+    cols = [c for c in _ANALYSIS_COLUMNS["universe"] if c in universe.columns]
     ctx = universe[cols].drop_duplicates(subset=["pr_id"])
     return ctx
 
@@ -148,10 +146,7 @@ def _merge_context(internal_merges: pd.DataFrame) -> pd.DataFrame:
     """One row per physical merge carrying resolver attribution."""
     if internal_merges.empty:
         return internal_merges
-    cols = [c for c in (
-        "pr_id", "merge_sha", "repo_full_name", "author",
-        "committer", "resolver_type",
-    ) if c in internal_merges.columns]
+    cols = [c for c in _ANALYSIS_COLUMNS["internal_merges"] if c in internal_merges.columns]
     return _dedup_on(internal_merges[cols], _MERGE_KEY)
 
 

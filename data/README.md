@@ -30,8 +30,10 @@ run `--analyze-only`, you can extract just the parquet files:
 unzip dataset.zip 'data/*.parquet'   # ~1.4 GB
 ```
 
-After extraction, `data/` should contain the parquet tables consumed by the
-analysis stage:
+The analysis stage needs only three of these tables: `universe.parquet`,
+`internal_merges.parquet` and `classified_chunks.parquet`.
+
+After extraction, `data/` should contain these parquet tables:
 
 | File | Contents |
 |---|---|
